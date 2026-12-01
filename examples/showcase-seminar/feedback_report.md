@@ -6,7 +6,7 @@
 > is drafted from the professor's rubric and notes. This is a draft; the grade is the
 > professor's.
 
-> Structured goal → status → next step (Hattie & Timperley). Every evaluative comment quotes
+> Structured goal → status → next step. Every evaluative comment quotes
 > or locates the specific thing in the student's work it refers to — feedback the student can't
 > connect to their own work isn't actionable. Comments are about the work, never the person.
 >

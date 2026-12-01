@@ -8,8 +8,8 @@
     {
       "name": "teaching-skills",
       "source": "./",
-      "description": "15 skills + 89 modes + Course Passport pipeline with alignment and quality gates.",
-      "version": "1.2.0",
+      "description": "15 skills + 90 modes + 44-agent Course Passport v1.1 pipeline with US/CN/EU-UK presets, executable alignment & quality gates, and LMS/score tooling.",
+      "version": "1.3.0",
       "license": "MIT"
     }
   ]

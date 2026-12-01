@@ -86,8 +86,8 @@ empty decision cell does not ship.}}
 
 ### Open verifications
 
-{{[VERIFY] markers awaiting the professor: misconception sources, domain facts in
-stems — resolve before deployment, or "none"}}
+{{verification items awaiting the professor: misconception sources, domain facts in
+stems — resolve before deployment, or write "none"}}
 
 *🧑 This instrument is student-facing: professor confirms at a checkpoint before it
 goes out (`shared/checkpoint_protocol.md`).*

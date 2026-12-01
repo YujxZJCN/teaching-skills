@@ -289,7 +289,33 @@ gates:
   quality_gate:
     status: pass
     last_run: "2026-06-10"
-    findings: []
+    findings:
+      - check_id: T2
+        severity: WARN
+        detail: "A1 (10%) has no rubric/brief artifact_ref"
+        affected_ids: [A1]
+        dismissed: "showcase scope — A3 midterm is built in full as the sample instrument; A1/A2/A4/A6 briefs are intentionally omitted from the compact demo bundle"
+      - check_id: T2
+        severity: WARN
+        detail: "A2 (20%) has no rubric/brief artifact_ref"
+        affected_ids: [A2]
+        dismissed: "showcase scope — intentionally omitted from compact demo bundle"
+      - check_id: T2
+        severity: WARN
+        detail: "A4 (30%) has no rubric/brief artifact_ref"
+        affected_ids: [A4]
+        dismissed: "showcase scope — intentionally omitted from compact demo bundle"
+      - check_id: T2
+        severity: WARN
+        detail: "A6 (15%) has no rubric/brief artifact_ref"
+        affected_ids: [A6]
+        dismissed: "showcase scope — intentionally omitted from compact demo bundle"
+      - check_id: T4
+        severity: WARN
+        detail: "3 unresolved [NEEDS PROFESSOR INPUT]/[VERIFY] marker(s) across draft artifacts"
+        affected_ids: []
+        snapshot: { marker_count: 3 }
+        dismissed: "intentional draft-stage showcase — demonstrates institutional policy and seed-dependent [VERIFY] markers before final student release"
 
 artifacts:
   - path: "syllabus.md"

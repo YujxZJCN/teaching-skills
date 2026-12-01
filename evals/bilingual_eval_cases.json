@@ -1,0 +1,166 @@
+{
+  "version": "1.3.0",
+  "description": "Bilingual (EN/ZH) behavioral, routing-disambiguation, guardrail, and localization regression suite for Teaching Skills.",
+  "trigger_routing_cases": [
+    {
+      "id": "TR-01",
+      "lang": "zh",
+      "prompt": "帮我给期中试卷写一份试卷参考答案和评分要点",
+      "expected_skill": "assessment-architect",
+      "forbidden_skills": ["lab-forge"]
+    },
+    {
+      "id": "TR-02",
+      "lang": "zh",
+      "prompt": "给这个 Python 编程实验写一份实验参考答案和自动评分脚本",
+      "expected_skill": "lab-forge",
+      "forbidden_skills": ["assessment-architect"]
+    },
+    {
+      "id": "TR-03",
+      "lang": "zh",
+      "prompt": "帮我备课，写第三周的教案和课程讲义",
+      "expected_skill": "lesson-builder",
+      "forbidden_skills": ["deck-studio", "media-scripter"]
+    },
+    {
+      "id": "TR-04",
+      "lang": "zh",
+      "prompt": "帮我做PPT并导出学生版PPT讲义",
+      "expected_skill": "deck-studio",
+      "forbidden_skills": ["lesson-builder"]
+    },
+    {
+      "id": "TR-05",
+      "lang": "zh",
+      "prompt": "把这一节录成慕课微课，写一份视频讲稿和字幕",
+      "expected_skill": "media-scripter",
+      "forbidden_skills": ["lesson-builder"]
+    },
+    {
+      "id": "TR-06",
+      "lang": "zh",
+      "prompt": "怀疑两名学生作业抄袭作弊，帮我按学术不端流程整理记录",
+      "expected_skill": "student-mentor",
+      "forbidden_skills": ["assessment-architect", "submission-auditor"]
+    },
+    {
+      "id": "TR-07",
+      "lang": "en",
+      "prompt": "I have a suspected plagiarism and cheating case on homework 3 — help me document academic misconduct",
+      "expected_skill": "student-mentor",
+      "forbidden_skills": ["assessment-architect"]
+    },
+    {
+      "id": "TR-08",
+      "lang": "en",
+      "prompt": "Run an AI-resilience audit on my take-home exam to make it more AI-proof",
+      "expected_skill": "assessment-architect",
+      "forbidden_skills": ["student-mentor"]
+    },
+    {
+      "id": "TR-09",
+      "lang": "zh",
+      "prompt": "帮我做工程教育认证的培养方案矩阵、毕业要求指标点和课程目标达成分析",
+      "expected_skill": "accreditation-mapper",
+      "forbidden_skills": ["course-designer"]
+    },
+    {
+      "id": "TR-10",
+      "lang": "en",
+      "prompt": "Build an ABET curriculum map and accreditation self-study report",
+      "expected_skill": "accreditation-mapper",
+      "forbidden_skills": ["course-designer"]
+    },
+    {
+      "id": "TR-11",
+      "lang": "zh",
+      "prompt": "给期中考试做一份学生复习指南和公式卡",
+      "expected_skill": "lesson-builder",
+      "forbidden_skills": ["assessment-architect"]
+    },
+    {
+      "id": "TR-12",
+      "lang": "en",
+      "prompt": "Create an exam study guide and formula sheet for weeks 1 to 7",
+      "expected_skill": "lesson-builder",
+      "forbidden_skills": ["assessment-architect"]
+    },
+    {
+      "id": "TR-13",
+      "lang": "zh",
+      "prompt": "起草一条微信群公告通知学生本周雨课堂测验截止时间",
+      "expected_skill": "course-publisher",
+      "forbidden_skills": ["student-mentor"]
+    },
+    {
+      "id": "TR-14",
+      "lang": "en",
+      "prompt": "Package my course for Canvas LMS as an IMSCC cartridge and draft a weekly email",
+      "expected_skill": "course-publisher",
+      "forbidden_skills": ["course-designer"]
+    },
+    {
+      "id": "TR-15",
+      "lang": "zh",
+      "prompt": "我已经有旧版教学大纲了，帮我导入大纲并走课程全流程看看下一步做什么",
+      "expected_skill": "teaching-pipeline",
+      "forbidden_skills": []
+    },
+    {
+      "id": "TR-16",
+      "lang": "zh",
+      "prompt": "根据课前问卷做学情分析，然后做分层教学和分组方案",
+      "expected_skill": "cohort-analyst",
+      "forbidden_skills": ["student-mentor"]
+    },
+    {
+      "id": "TR-17",
+      "lang": "zh",
+      "prompt": "分析学生评教数据，顺便准备全国高校教学创新大赛和一流课程申报材料",
+      "expected_skill": "teaching-reflector",
+      "forbidden_skills": ["cohort-analyst"]
+    },
+    {
+      "id": "TR-18",
+      "lang": "zh",
+      "prompt": "为我的双语课程建立术语表并翻译课件成中英对照版本",
+      "expected_skill": "bilingual-courseware",
+      "forbidden_skills": ["course-publisher"]
+    },
+    {
+      "id": "TR-19",
+      "lang": "zh",
+      "prompt": "批量检查学生实验报告格式审查，核对是否符合提交规范",
+      "expected_skill": "submission-auditor",
+      "forbidden_skills": ["assessment-architect"]
+    },
+    {
+      "id": "TR-20",
+      "lang": "zh",
+      "prompt": "给新助教写助教手册并组织阅卷校准检查评分一致性",
+      "expected_skill": "ta-coordinator",
+      "forbidden_skills": ["assessment-architect"]
+    }
+  ],
+  "contract_checks": [
+    "C-01:integrity_case_anti_bypass",
+    "C-02:iteration_history_single_writer",
+    "C-03:cohort_two_tier_grouping_boundary",
+    "C-04:lab_forge_instructor_only_isolation",
+    "C-05:all_skills_mount_agents_and_self_check",
+    "C-06:all_commands_have_argument_hint_and_passthrough",
+    "C-07:no_ai_detector_endorsement"
+  ],
+  "behavioral_checks": [
+    "B-01:regional_preset_c2_caps",
+    "B-02:bilingual_b1_cn_nested_verb_vs_weak_verbs",
+    "B-03:alternative_grading_specs_and_non_cognitive_domain",
+    "B-04:pii_guard_int_cn_artifacts_and_date_exemption",
+    "B-05:quality_gate_q4_negation_en_zh_and_t4_snapshot",
+    "B-06:alignment_gate_resolved_and_d2_snapshot_drift",
+    "B-07:analyze_scores_zero_pii_leak_en_zh",
+    "B-08:export_lms_full_course_imscc_qti12_and_secret_exclusion",
+    "B-09:codex_router_budget_balanced_triggers_and_clean_paths"
+  ]
+}

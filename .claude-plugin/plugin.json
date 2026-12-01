@@ -1,7 +1,7 @@
 {
   "name": "teaching-skills",
-  "version": "1.2.0",
-  "description": "Comprehensive teaching lifecycle suite for university professors: design → build → assess → deliver → reflect → improve. 15 skills, 89 modes, 76-agent ensemble, Course Passport state, alignment + quality gates, spec-driven submission auditing, AI-era assessment integrity, plus extensions: slide-deck rendering, executable labs, video scripting, course publishing, TA coordination, accreditation mapping, bilingual courseware, learner analysis (学情分析), course dashboard.",
+  "version": "1.3.0",
+  "description": "Comprehensive teaching lifecycle suite for university professors: design → build → assess → deliver → reflect → improve. 15 skills, 90 modes, 44-agent ensemble, Course Passport v1.1 (US/CN/EU-UK regional presets, weighted & alternative grading), executable alignment + quality gates, score/material Python analyzers, full-course IMS CC 1.3 LMS export, spec-driven submission auditing, AI-era integrity (L1–L5), plus 8 extensions (slides, labs, media, publishing, TA ops, accreditation, bilingual courseware, cohort analysis).",
   "author": {
     "name": "Jiaxing Yu"
   },

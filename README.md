@@ -5,14 +5,14 @@ English | [简体中文](README.zh-CN.md)
 A comprehensive suite of Claude Code skills for university professors, covering the full
 teaching lifecycle: **design → build → assess → deliver → reflect → improve**.
 
-15 skills · 84 modes · 71-agent ensemble · 2 quality gates · 1 Course Passport
+15 skills · 90 modes · 44-agent ensemble · 2 executable gates · 1 Course Passport (US / CN / EU-UK presets)
 
 > **AI is your teaching assistant, not your replacement.** This suite won't teach for
 > you. It handles the structure and the grunt work — drafting outcomes, building
-> blueprints before exams, auditing alignment, formatting syllabi, coding evaluation
-> comments — so you can focus on what actually requires you: knowing your discipline,
-> knowing your students, and deciding what matters. Every consequential decision passes
-> through a checkpoint where you decide.
+> blueprints before exams, auditing alignment, formatting syllabi, running local Python
+> analytics on grades and evaluations, packaging LMS cartridges — so you can focus on what
+> actually requires you: knowing your discipline, knowing your students, and deciding what
+> matters. Every consequential decision passes through a checkpoint where you decide.
 
 Architecturally inspired by [Academic Research Skills](https://github.com/Imbad0202/academic-research-skills)
 (Cheng-I Wu) — the research-side sibling of this suite. If you also write papers, the
@@ -32,128 +32,103 @@ academic-paper skills.
 `~/.claude/skills/` (or the project's `.claude/skills/`).
 
 **Verify:** run `/ts-status` in a directory with a `course_passport.yaml`, or just say
-*"Design a new course on X for 60 second-year students."*
+*"Design a new course on X for 60 second-year students (region_preset: US / CN / EU-UK)."*
+
+## Task-oriented shortcuts
+
+| What you need right now | Command / prompt |
+|-------------------------|------------------|
+| Start a new course end-to-end | `/ts-full` or *"Design and prepare my new course on X"* |
+| Already have a syllabus (`.docx`/`.pdf`/`.md`) | `/ts-midentry path/to/syllabus.pdf` |
+| Build next week's class or exam study guide | `/ts-lesson` · `/ts-activities` · `/ts-studyguide` |
+| Build a blueprint-first exam (+ A/B forms / LMS export) | `/ts-exam` · `/ts-rubric` · `/ts-integrity` |
+| Analyze scores, grades, TA agreement, cohort, or evals locally (zero PII leak) | `/ts-grades` · `/ts-cohort` · `/ts-calibrate` · `/ts-evals` |
+| Audit student submissions or existing PPT decks | `/ts-spec` · `/ts-audit` · `/ts-restyle slides.pptx` |
+| Handle person-affecting work safely (drafts only) | `/ts-feedback` · `/ts-letter` · `/ts-case` (suspected misconduct) |
+| Publish weekly comms or full-course `.imscc` package | `/ts-announce` · `/ts-weekly` · `/ts-dashboard` |
 
 ## The skills
 
 | Skill | Stage | What it does |
 |-------|-------|--------------|
-| **course-designer** | 1 DESIGN | Backward design: Bloom-tagged outcomes → assessment plan → semester arc → syllabus. Socratic mode for blank-page starts. |
-| **lesson-builder** | 2 BUILD | Lesson plans, lecture notes, slide outlines, active-learning activities, cases, discussion guides, flipped formats. |
-| **assessment-architect** | 3 ASSESS | Blueprint-first exams and quizzes, rubrics, TILT project briefs, AI-resilience integrity audits, post-exam item analysis. |
-| **student-mentor** | 4 DELIVER | Feedback writing, struggling-student intervention plans, recommendation letters, difficult emails, advising and mentoring plans. |
-| **submission-auditor** | 4 DELIVER | Spec-driven submission checking: compile your template/requirements into a checkable spec, audit submissions (single or batch) with located evidence, per-student feedback reports + class pattern report. |
-| **teaching-reflector** | 5 REFLECT | Bias-honest evaluation analysis, mid-course feedback, peer observation, teaching portfolio and statement, SoTL design. |
-| **teaching-pipeline** | orchestrator | Runs the whole lifecycle over the Course Passport, with two non-skippable gates and a weekly delivery loop. |
+| **course-designer** | 1 DESIGN | Backward design (US/CN/EU-UK presets, weighted or specs/mastery/contract grading): Bloom/domain-tagged outcomes → assessment plan → semester arc → syllabus, redesign, alignment audit, async/hybrid design. |
+| **lesson-builder** | 2 BUILD | Lesson plans, lecture notes, slide outlines, active-learning activities, cases, discussion guides, flipped formats, and student exam study guides. |
+| **assessment-architect** | 3 ASSESS | Blueprint-first exams (incl. A/B forms & Python/SymPy verification), quizzes, rubrics, TILT briefs, group projects + CATME peer assessment, AI-resilience audits (L1–L5), item/grade analysis (`analyze_scores.py`), accommodations. |
+| **student-mentor** | 4 DELIVER | Evidence-bound feedback, struggling-student interventions, intake-first recommendation letters (`[C#]` trace), difficult emails, office-hours prep, mentoring plans, and suspected-misconduct institutional routing (`integrity-case`). |
+| **submission-auditor** | 4 DELIVER | Spec-driven submission checking (`ingest_materials.py` + `lab-forge` autograder JSON): compile templates/rubrics into a spec, audit single or batch submissions, per-student drafts + anonymous class patterns. |
+| **teaching-reflector** | 5 REFLECT | Bias-honest evaluation analysis (`analyze_scores.py`, incl. CN straight-lining check), mid-course feedback (30%–45% window), peer observation, portfolios (US/EU/CN 教学创新大赛 & 一流课程), teaching statements, IRB-first SoTL. |
+| **teaching-pipeline** | orchestrator | Runs Stage 0 → 6 over the Course Passport, mid-entry syllabus ingestion, two executable gates, weekly delivery loop, HTML dashboard, and single-writer Stage 6 `iteration_history[]`. |
 
 **Extension skills** — production, operations, and compliance layers; each works
 standalone and the pipeline dispatches them on demand:
 
 | Skill | Stage | What it does |
 |-------|-------|--------------|
-| **deck-studio** | 2 | Renders actual slide decks (Marp/Pandoc/Beamer/python-pptx), course-wide themes, code-generated figures, handouts, posters. Accessibility enforced, never fakes a render. |
-| **lab-forge** | 2 | Executable STEM artifacts: lab packages, per-student synthetic datasets with recoverable ground truth, starter code, autograders, executed reference solutions. |
-| **media-scripter** | 2 | Recorded-media scripting: 6–9 min mini-lecture scripts, storyboards, episode series, caption/transcript cleanup, audio adaptations. |
-| **course-publisher** | 4 | Student-facing comms from the passport: announcements, weekly emails, static course site, LMS packaging, living FAQ. Drafts only — facts traced, never invented. |
-| **ta-coordinator** | 4 | Teaching-team operations: TA handbooks, grading calibration sessions, hours-balanced allocation, meeting agendas, cross-TA consistency checks (no league tables). |
-| **accreditation-mapper** | 1 | Outcomes → program outcomes → standards matrices with evidence status, evidence packages, gap analysis, honesty-capped self-study drafts. |
-| **bilingual-courseware** | support | Terminology-disciplined bilingual materials: professor-confirmed glossary, glossary-bound translation, paired-version sync, consistency audits. |
-| **cohort-analyst** | support | Learner analysis (学情分析): pre-lesson diagnostics, cohort readiness profiles from ability lists/questionnaires, lesson calibration, evidence-based grouping. Aggregates only — individual students route to student-mentor. |
+| **deck-studio** | 2 | Renders actual slide decks (Marp/Pandoc/Beamer/python-pptx), WCAG themes, code-generated figures, handouts, `.pptx`/`.md` restyle audits (`ingest_materials.py`), posters. Never fakes a render. |
+| **lab-forge** | 2 | Executable STEM labs: TILT handouts, seeded per-student synthetic datasets (`instructor_only/ground_truth.md`), starter code, autograders feeding `submission-auditor`, isolated verified solutions. |
+| **media-scripter** | 2 | Recorded-media scripting (EN/ZH speech & caption presets): 6–9 min mini-lecture scripts, storyboards, episode series, captions/transcripts, podcast adaptations. |
+| **course-publisher** | 4 | Student-facing comms & packaging from the passport: announcements (email / 微信群公告), weekly emails, static course site, full-course IMS Common Cartridge 1.3 (`export_lms.py --passport --to imscc`), living FAQ. |
+| **ta-coordinator** | 4 | Teaching-team ops: TA handbooks, grading calibration (`analyze_scores.py --mode ta`), hours-balanced allocation, weekly meeting logs, cross-TA consistency checks (never a league table). |
+| **accreditation-mapper** | 1 | ABET / AACSB / CN 2024 (11-req) / 审核评估 / EU-UK ESG / EUR-ACE / QAA matrices with `CLAIMED`/`EVIDENCED`/`HOLLOW` status, evidence indexes, gap analyses, honesty-capped self-study drafts. |
+| **bilingual-courseware** | support | Terminology-disciplined bilingual materials (EN⇄zh-CN default, pair-agnostic): confirmed glossary, glossary-bound translation, paired-version sync & three-way drift reports, read-only audits. |
+| **cohort-analyst** | support | Learner analysis (学情分析): ungraded diagnostics, aggregate readiness profiles (`analyze_scores.py --mode cohort`), lesson calibration, two-tier goal-matched grouping. Aggregates only — individuals route to `student-mentor`. |
 
 ## The pipeline
 
 ```
-Stage 0 CONTEXT  → Course Passport initialized                 🧑
-Stage 1 DESIGN   → course-designer                             🧑
-Gate 1.5 ALIGNMENT — constructive-alignment audit              ✓ machine + ack
-Stage 2 BUILD    → lesson-builder (just-in-time by default)    🧑
-Stage 3 ASSESS   → assessment-architect + integrity audit      🧑
-Gate 3.5 QUALITY — AI-integrity, transparency, UDL, workload   ✓ machine + ack
-Stage 4 DELIVER  → weekly loop: materials · mentoring · submission audits · midcourse feedback
-Stage 5 REFLECT  → teaching-reflector eval-analysis            🧑
-Stage 6 IMPROVE  → iteration record → next term re-enters Stage 1
+Stage 0 CONTEXT  → Course Passport v1.1 initialized (or mid-entry)  🧑 Tier 1
+Stage 1 DESIGN   → course-designer (US / CN / EU-UK preset)         🧑 Tier 1
+Gate 1.5 ALIGNMENT — check_alignment_gate.py                        ✓ script + ack
+Stage 2 BUILD    → lesson-builder (just-in-time by default)         🧑 Tier 1/2
+Stage 3 ASSESS   → assessment-architect + L1–L5 integrity audit     🧑 Tier 1
+Gate 3.5 QUALITY — check_quality_gate.py + check_content_markers.py ✓ script + ack
+Stage 4 DELIVER  → weekly loop: materials · mentoring · audits · midcourse (30%–45%)
+Stage 5 REFLECT  → teaching-reflector (stages iteration_evidence[]) 🧑 Tier 1
+Stage 6 IMPROVE  → iteration_coach writes iteration_history[] → next term Stage 1
 ```
 
-🧑 = professor checkpoint (you decide) · ✓ = deterministic gate, then your acknowledgment
-
-Two ideas hold this together:
-
-- **The Course Passport** (`shared/course_passport_schema.md`) — a YAML file that is the
-  single source of truth for the course. Outcomes, assessment plan, schedule, policies,
-  gate findings, artifact ledger, iteration history. State lives in the passport, not
-  the conversation: any fresh session resumes from it. Every skill also works standalone
-  without one.
-- **Constructive alignment as a machine check** — the Alignment Gate verifies the
-  outcome–teaching–assessment triangle is closed before anything is built on it; the
-  Quality Gate verifies the built artifacts are transparent (TILT), accessible (UDL),
-  integrity-coherent (AI-era), and humanly workloaded — before students see them.
+🧑 = professor checkpoint (`shared/checkpoint_protocol.md`) · ✓ = deterministic script gate, then your acknowledgment
 
 ## Showcase: what the output looks like
 
-Two complete, synthetic-but-rule-obeying artifact sets — so you can judge output quality
-before installing:
+Two complete, synthetic-but-rule-obeying artifact sets — both CI-validated on every push:
 
 - **[STEM lecture course →](examples/showcase/)** — CS 304 Introduction to Machine
-  Learning, 90 students: filled Course Passport, syllabus, alignment gate report with a
+  Learning, 90 students: filled Course Passport, syllabus, alignment gate report with
   dismissed-warning trail, lesson plan + activity sheet, exam blueprint with sample items
-  and a worked key, the AI-integrity audit that redesigned the course project, and a
-  rendered HTML course dashboard.
+  and worked key, AI-integrity audit, and rendered HTML course dashboard.
 - **[Humanities seminar →](examples/showcase-seminar/)** — HIST 247 The Atlantic World,
-  18 students: a discussion/writing course with specs-flavored grading, **plus inspectable
-  person-affecting outputs** — a recommendation letter with its claim-to-intake trace
-  appendix, the intake ledger behind it, and a feedback report — demonstrating the
-  anti-fabrication templates (every claim traces to evidence; no student data in the
-  passport).
-
-## Quick start
-
-```
-# Full lifecycle
-"I'm teaching a new course on environmental economics next fall — run the full pipeline"
-
-# Blank page
-"Guide me — I know my field but I've never designed a course"          → socratic
-
-# Single artifacts
-/ts-outcomes  /ts-syllabus  /ts-lesson  /ts-exam  /ts-rubric  /ts-letter  /ts-evals
-
-# Mid-entry
-"I already have a syllabus, build me week 3's materials"
-"Semester's over, here are my student evaluations"                      → eval-analysis
-
-# Status
-/ts-status    "What's next for my course?"
-```
+  18 students: discussion/writing seminar with specs-flavored grading, **plus inspectable
+  person-affecting outputs** — a recommendation letter with its `[C#]` claim-to-intake
+  trace appendix, intake ledger, feedback report, and HTML course dashboard.
 
 See [QUICKSTART.md](QUICKSTART.md) for a worked first session and
-[MODE_REGISTRY.md](MODE_REGISTRY.md) for all 84 modes.
+[MODE_REGISTRY.md](MODE_REGISTRY.md) for all 90 modes.
 
 ## Design principles
 
-1. **The professor is the pilot.** Checkpoints at every stage; "key decisions made for
-   you" are always surfaced, never buried; "just proceed" is respected
-   (`shared/checkpoint_protocol.md`).
-2. **Evidence-based defaults, professor's final call.** Recommendations cite
-   `shared/pedagogy_foundations.md` (backward design, constructive alignment, active
-   learning, retrieval practice, TILT, UDL, cognitive load, feedback research). When you
-   overrule a principle, the decision is logged and never re-litigated.
-3. **No invented context.** Empty learner profile → the skill asks. Institutional
-   policies → `[NEEDS PROFESSOR INPUT]` markers, never plausible filler. Uncertain
-   domain claims in generated materials → `[VERIFY]` markers.
-4. **Person-affecting outputs are evidence-bound.** Feedback, letters, and intervention
-   plans use only material you provided — no invented anecdotes, ever — and always end
-   with a verify-before-send reminder. Student data never enters the Course Passport.
-5. **Integrity by design, not detection.** The AI-era integrity model
-   (`shared/ai_era_integrity.md`) uses per-assignment policy tiers and structural
-   resilience patterns. Nothing in this suite relies on AI-detection tools.
-6. **The contracts are machine-checked.** The Course Passport has a JSON Schema
-   (`shared/course_passport.schema.json`) and validators: `scripts/check_passport.py`
-   (cross-reference invariants — id mirrors, weight sums) and
-   `scripts/check_alignment_gate.py` (Gate 1.5 executed deterministically, not
-   interpreted by a model). CI runs them plus a mutation-test suite on every push.
-7. **Honest evidence reading.** Student evaluations are treated as biased,
-   small-sample evidence of student experience — analyzed thematically, triangulated,
-   and caveated — not as a teaching-quality score.
+1. **The professor is the pilot.** Two-Tier Checkpoints (`shared/checkpoint_protocol.md`):
+   full 4-block briefings on high-leverage, gate, and person-affecting decisions; compact
+   confirmations on routine batches; "just proceed" never overrides gates or student-affecting review.
+2. **Evidence-based defaults, regional fit.** Recommendations cite `shared/pedagogy_foundations.md`
+   and adapt via `course.region_preset` (`shared/regional_presets.md`: `US`, `CN`, `EU-UK`, `custom`)
+   and `policies.grading_model` (`weighted`, `specs`, `mastery`, `contract`, `pass-fail`).
+3. **No invented context.** Missing learner/institutional facts carry `[NEEDS PROFESSOR INPUT]`;
+   uncertain domain claims carry `[VERIFY]`; `check_content_markers.py` enforces cleanup.
+4. **Person-affecting outputs are evidence-bound.** Feedback, letters, interventions, and
+   suspected-misconduct records are draft-only, strictly grounded in professor-supplied evidence,
+   and blocked from entering `course_passport.yaml` by `check_passport.py` P11.
+5. **Integrity by design, not detection.** `shared/ai_era_integrity.md` pairs P/D/O +
+   L1–L5 tiers, student AI declarations, 5-minute sampled oral vivas, and coding-agent
+   git/diff checks. Zero AI-detector reliance anywhere in the suite.
+6. **Machine-checked contracts & local Python tooling.** Validators (`check_passport.py`,
+   `check_alignment_gate.py`, `check_quality_gate.py`, `check_content_markers.py`,
+   `check_registry_consistency.py`, `check_links.py`), local PII-stripping analytics
+   (`analyze_scores.py`), material ingestion (`ingest_materials.py`), LMS/exam exporter
+   (`export_lms.py`), renderer (`render_document.py`), HTML dashboard (`build_dashboard.py`),
+   and bilingual `evals/` + `pytest` suites run in CI.
+7. **Honest evidence reading.** Student evaluations and cohort diagnostics carry mandatory,
+   non-removable bias, response-rate, and small-N caveats.
 
 ## Repository layout
 
@@ -165,7 +140,7 @@ student-mentor/         〃
 submission-auditor/     〃
 teaching-reflector/     〃
 teaching-pipeline/      SKILL.md + agents/ + references/
-deck-studio/            extension skills, same layout
+deck-studio/            extension skills, same layout (8 total)
 lab-forge/              〃
 media-scripter/         〃
 course-publisher/       〃
@@ -173,39 +148,25 @@ ta-coordinator/         〃
 accreditation-mapper/   〃
 bilingual-courseware/   〃
 cohort-analyst/         〃
-shared/                 Course Passport schema (prose + JSON Schema) · pedagogy
-                        foundations · gate protocols · AI-era integrity · checkpoints
-scripts/                check_passport.py · check_alignment_gate.py · build_dashboard.py · registry lint
-tests/                  validator suite (golden fixture + mutation tests)
-commands/               /ts-* slash commands
+shared/                 Course Passport Schema v1.1 · regional_presets · pedagogy_foundations
+                        · gate protocols · ai_era_integrity · checkpoint_protocol · output_self_check
+scripts/                validators · analyze_scores.py · ingest_materials.py · export_lms.py
+                        · render_document.py · build_dashboard.py · build_codex.py
+evals/                  bilingual EN/ZH behavioral & contract regression suite
+tests/                  pytest suite (validators, analytics, ingestion, LMS export, Codex build)
+commands/               38 /ts-* slash commands (with argument-hint & $ARGUMENTS)
 docs/                   ARCHITECTURE.md
 .claude-plugin/         plugin + marketplace manifests
 skills/                 symlinks for plugin auto-discovery
 ```
 
-## Languages
-
-English and Simplified Chinese trigger keywords ship by default; intent-based modes
-(socratic design, mid-entry routing) work in any language. Add your language's keywords
-to a skill's `description` frontmatter to improve trigger matching.
-
 ## Portability
 
-This repo is the **Claude Code** distribution (native skills, `/plugin` install, `/ts-*`
-slash commands). The suite is three layers with different reach:
-
-- **Skills** (the `SKILL.md` content) follow Anthropic's Agent Skills format and also
-  work on other Claude surfaces (claude.ai, Claude Desktop, the IDE extensions) via the
-  Skills feature.
-- **The Python tooling** (`scripts/`, the JSON Schema, the dashboard) is fully
-  tool-agnostic — it runs in any terminal with `python3`, no AI required.
-- **The plugin packaging** (marketplace install, slash commands) is Claude-Code-specific.
-
-For **OpenAI Codex CLI**, a sibling distribution is generated from this repo by
-`scripts/build_codex.py` and published at
-[`YujxZJCN/teaching-skills-codex`](https://github.com/YujxZJCN/teaching-skills-codex) —
-the whole suite as a single Codex skill with `ts-*` aliases. It is a build product
-(regenerated, never hand-edited), so it never drifts from this source.
+- **Claude Code:** native plugin (`/plugin`), 15 skills, 38 `/ts-*` slash commands.
+- **Python tooling (`scripts/`):** standalone Python 3, tool-agnostic, no AI required.
+- **OpenAI Codex CLI:** generated from this repo by `scripts/build_codex.py` at
+  [`YujxZJCN/teaching-skills-codex`](https://github.com/YujxZJCN/teaching-skills-codex)
+  — single `<=1024`-char balanced EN/ZH router skill with all `ts-*` aliases.
 
 ## License
 

@@ -11,62 +11,75 @@ or clone + symlink the skill directories into `~/.claude/skills/`.
 
 ## 2. Your first session — a new course in ~30 minutes of your attention
 
-Say:
+Say (in English or Chinese, optionally naming your regional preset `US`, `CN`, or `EU-UK`):
 
 ```
 I'm teaching "Introduction to Machine Learning" next semester.
-Undergraduate, 3rd year, about 90 students, 16 weeks, 3 hours/week, in person.
+Undergraduate, 3rd year, about 90 students, 16 weeks, 3 hours/week, in person, region_preset: US.
 Run the full pipeline.
+```
+
+Or if you **already have a syllabus** (`.docx`, `.pdf`, or `.md`):
+
+```
+/ts-midentry path/to/existing_syllabus.pdf
 ```
 
 What happens, and where your attention goes:
 
 1. **Stage 0 — Context.** A few questions you can answer in one message (who are these
-   students, what do they struggle with, fixed constraints). This creates
-   `course_passport.yaml`. Don't skip the learner-profile questions — every later
-   artifact is calibrated against them.
+   students, what do they struggle with, regional preset `US` / `CN` / `EU-UK`, grading model
+   `weighted` vs `specs` / `mastery` / `contract`). This creates `course_passport.yaml`.
 2. **Stage 1 — Design.** You'll see 3–8 draft learning outcomes **with an alternative
-   set** when the design genuinely forks. This is the highest-leverage checkpoint in
-   the whole pipeline — spend your attention here. Then assessment plan (types,
-   weights, AI-policy tiers), then the week-by-week arc, then the syllabus with
-   `[NEEDS PROFESSOR INPUT]` markers for your institution's policies.
-3. **Gate 1.5.** A deterministic alignment audit. BLOCK findings loop back; warnings
-   you can dismiss with a reason (logged, never re-raised).
+   set** when the design genuinely forks. This is the highest-leverage checkpoint — spend
+   your attention here. Then assessment plan (types, weights or specs bundles, P/D/O +
+   L1–L5 AI tiers), week-by-week arc, and syllabus with `[NEEDS PROFESSOR INPUT]` markers
+   for institutional policies.
+3. **Gate 1.5.** Deterministic alignment audit via `scripts/check_alignment_gate.py`.
+   BLOCK findings loop back (max 3 rounds); advisory warnings can be dismissed or resolved
+   with a logged reason.
 4. **Stages 2–3.** Choose build-ahead depth ("build weeks 1–3 now, rest just-in-time").
-   Exams start from a test blueprint you confirm **before** any item is written.
-5. **Gate 3.5.** Integrity, transparency, accessibility, workload — then you're ready
-   for week 1.
+   Exams start from a confirmed test blueprint **before** any item is written, with
+   independent answer-key verification (and Python/SymPy checks for STEM), optional A/B
+   variants, and LMS export via `scripts/export_lms.py`.
+5. **Gate 3.5.** Deterministic quality check (`check_quality_gate.py` + `check_content_markers.py`)
+   for AI policy, integrity audit, TILT transparency, accessibility, and workload.
 
-During the semester: `"week 5 — what's due?"`, `"draft feedback for these lab reports"`,
-`"a student stopped submitting — help me reach out"`. At week 4–6 the pipeline offers a
-mid-course feedback survey while there's still time to act on it.
+During the semester:
+- `/ts-status` or `"week 5 — what's due?"`
+- `/ts-weekly 5` for the week's student bulletin (draft only)
+- `/ts-studyguide "Weeks 1–7"` before the midterm
+- `/ts-feedback` / `/ts-audit` for student work; `/ts-case` if you suspect academic misconduct
+- `/ts-midcourse` at 30%–45% of the term while there is still time to adjust
 
-After finals: `"here are my evals"` → thematic, bias-caveated analysis → iteration
-record → next term, `new-term` mode re-enters design with the evidence attached.
+After finals:
+- `/ts-grades grades.csv` and `/ts-evals evals.csv` run local Python analytics (`analyze_scores.py`)
+  that strip PII automatically and stage aggregate findings into `iteration_evidence[]`.
+- Stage 6 (`iteration_coach_agent`) compiles `iteration_history[]` → next term, `new-term`
+  re-enters Stage 1 with the evidence attached.
 
-## 3. Don't want the pipeline?
-
-Every skill works standalone:
+## 3. Standalone commands (no pipeline required)
 
 | You say | You get |
 |---------|---------|
-| `/ts-outcomes` "…for a graduate seminar on X" | Bloom-tagged outcome set |
-| `/ts-syllabus` | Syllabus (asks for what it needs) |
-| `/ts-lesson` "week on dynamic programming, 80 min" | Lesson plan + notes + slides outline + activity |
-| `/ts-exam` | Blueprint → checkpoint → items → verified key |
-| `/ts-rubric` "for this project brief" | Rubric + TA calibration notes |
-| `/ts-integrity` "audit my take-home final" | AI-resilience audit with redesign options |
-| `/ts-feedback` + the work + your judgment notes | Structured, evidence-bound comments |
-| `/ts-letter` | Intake interview, then the letter |
-| `/ts-evals` + raw comments | Thematic analysis with honest caveats |
-| `/ts-statement` | Socratic elicitation, then a draft in your voice |
+| `/ts-outcomes` "…for a graduate seminar on X" | Bloom/domain-tagged outcome set |
+| `/ts-syllabus` · `/ts-async` | Syllabus or online/hybrid adaptation |
+| `/ts-lesson` · `/ts-activities` · `/ts-studyguide` | Class-meeting package, activity, or student exam review guide |
+| `/ts-exam` · `/ts-rubric` · `/ts-group` | Blueprint-first exam, rubric, or CATME group project |
+| `/ts-integrity` "audit my take-home final" | L1–L5 AI-resilience audit + declaration/viva redesign options |
+| `/ts-grades grades.csv` · `/ts-cohort diag.csv` | Local PII-stripped grade/cohort analytics (`analyze_scores.py`) |
+| `/ts-spec` · `/ts-audit` | Submission Spec + deterministic/quoted submission audit |
+| `/ts-feedback` · `/ts-letter` · `/ts-case` | Evidence-bound feedback, `[C#]`-traced letter, or misconduct process record |
+| `/ts-deck` · `/ts-restyle slides.pptx` · `/ts-lab` | Rendered slides, `.pptx` audit+rebuild, or executable STEM lab |
+| `/ts-evals evals.csv` · `/ts-statement` | Bias-caveated eval analysis or elicited teaching philosophy |
+| `/ts-dashboard` | Single-file HTML course overview with live gates & local links |
 
 ## 4. Three habits that make it work
 
-- **Answer the intake questions once, well.** The passport remembers; you won't be
-  asked twice.
-- **Push back at checkpoints.** The agents hold their flags under pushback only when
-  the evidence warrants; your discipline and institutional context win, and the
-  resolution is logged either way.
-- **Bring evidence, not vibes, to redesign.** The Stage 5/6 loop exists so that next
-  term's changes trace to this term's data.
+- **Answer the intake questions once, well.** The passport remembers your `region_preset`,
+  `grading_model`, and learner profile so you won't be asked twice.
+- **Push back at checkpoints.** Agents hold their flags only when evidence warrants; your
+  discipline and institutional context win, and the resolution is logged either way.
+- **Use the local Python tools for real data.** Pass CSV/XLSX exports to `analyze_scores.py`
+  and existing `.docx`/`.pptx`/`.pdf` files to `ingest_materials.py` instead of pasting raw
+  student rosters into chat.

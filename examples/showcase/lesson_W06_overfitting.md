@@ -20,7 +20,7 @@ available at room entry; fallback is hands).
 | Slides outline (segments S2, S4, S7) | instructor | ready |
 | Activity sheets, ~50 copies (1 per pair + spares) — activity_W06_bias_variance.md | TA print run | ready |
 | Colored vote cards (A/B/C/D) at room entry | TA | ready |
-| Degree-sweep figures + error table (regenerate from W6 demo notebook, seed 42) | instructor | **open — see [VERIFY] below** |
+| Degree-sweep figures + error table (regenerate from W6 demo notebook, seed 42) | instructor | **open — see verification list below** |
 | Exit-ticket slips + collection boxes at both doors | TA | ready |
 | Board markers (2 colors for train vs test curves) | instructor | ready |
 
@@ -104,7 +104,7 @@ in which direction?"
 activity_W06_bias_variance.md (seed with a whole-class vote on curve A; extension
 question for fast finishers).
 
-## [VERIFY] items outstanding
+## Verification items outstanding
 
 1. S4 table, d = 14 test MSE "7.9" — regenerate from the W6 demo notebook (seed 42)
    before class; the value is seed-dependent and was carried over from last year's

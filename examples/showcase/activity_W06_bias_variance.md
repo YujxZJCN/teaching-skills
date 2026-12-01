@@ -113,4 +113,4 @@ The two questions we'll close on:
 who prefer not to speak when called may pass — reasoning can go on the W6 exit
 ticket instead. (Participation is not graded in CS 304; route exists per Quality
 Gate U2 anyway.)
-**[VERIFY] items in this sheet:** none.
+**Verification items in this sheet:** none.

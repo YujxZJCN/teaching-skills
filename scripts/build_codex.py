@@ -7,13 +7,7 @@ it by intent, emulating the Claude Code `/ts-*` slash commands as aliases.
 
 Why a generator (not a hand-maintained second copy): the Codex package is a
 *build product*. The canonical SKILL.md files stay the single source of truth;
-this script reproduces them in Codex layout with no drift. Same philosophy as
-build_dashboard.py — the artifact is regenerated, never hand-edited.
-
-The package mirrors the proven structure of academic-research-skills-codex:
-one router `SKILL.md` (Codex registers exactly one skill), with each upstream
-`SKILL.md` vendored under `ts/<skill>/WORKFLOW.md` (renamed so Codex does not
-register 15 separate skills).
+this script reproduces them in Codex layout with no drift.
 
 Usage:
   python3 scripts/build_codex.py [-o dist/teaching-skills-codex] [--date YYYY-MM-DD]
@@ -34,18 +28,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # Independent Codex-package version (tracks the adapter, not the suite).
-CODEX_VERSION = "0.2.1"
+CODEX_VERSION = "0.3.0"
 SUITE_NAME = "teaching-suite"
+MAX_ROUTER_DESC_CHARS = 1024
 
 # Directories that are NOT skills (no SKILL.md, or infrastructure).
 NON_SKILL_DIRS = {"shared", "scripts", "commands", "docs", "tests", "skills",
-                  "examples", "dist", ".git", ".github", ".claude-plugin"}
+                  "examples", "evals", "dist", ".git", ".github", ".claude-plugin"}
 
-# Scripts that travel to Codex (tool-agnostic). The generator + repo-dev linters do not.
-VENDORED_SCRIPTS = ["check_passport.py", "check_alignment_gate.py",
-                    "check_quality_gate.py", "check_content_markers.py",
-                    "check_registry_consistency.py", "build_dashboard.py",
-                    "render_document.py", "export_lms.py"]
+# Scripts that travel to Codex (runtime tool-agnostic only — dev linters & generators excluded).
+VENDORED_SCRIPTS = [
+    "check_passport.py",
+    "check_alignment_gate.py",
+    "check_quality_gate.py",
+    "check_content_markers.py",
+    "build_dashboard.py",
+    "render_document.py",
+    "export_lms.py",
+    "analyze_scores.py",
+    "ingest_materials.py",
+]
+
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
 def sh(*args):
@@ -53,7 +57,7 @@ def sh(*args):
 
 
 def discover_skills():
-    """Skill dirs = top-level dirs containing a SKILL.md, sorted by pipeline stage then name."""
+    """Skill dirs = top-level dirs containing a SKILL.md."""
     skills = []
     for d in sorted(ROOT.iterdir()):
         if d.is_dir() and d.name not in NON_SKILL_DIRS and (d / "SKILL.md").exists():
@@ -81,8 +85,8 @@ def intent_hint(description):
 
 
 def trigger_terms(description):
-    """Pull the 'Triggers on: ...' tail of a description into a keyword list."""
-    m = re.search(r"Triggers on:\s*(.+)$", description)
+    """Pull the 'Triggers [on]: ...' tail of a description into a keyword list."""
+    m = re.search(r"Triggers(?:\s+on)?:\s*(.+)$", description, re.I)
     if not m:
         return []
     return [t.strip().rstrip(".") for t in m.group(1).split(",") if t.strip()]
@@ -93,7 +97,7 @@ def parse_commands():
     cmds = {}
     for f in sorted((ROOT / "commands").glob("ts-*.md")):
         body = f.read_text(encoding="utf-8")
-        dm = re.search(r"^description:\s*(.+)$", body, re.M)
+        dm = re.search(r'^description:\s*"?(.*?)"?\s*$', body, re.M)
         sm = re.search(r"Trigger the `([a-z-]+)` skill in `([a-z-]+)` mode", body)
         if sm:
             cmds[f.stem] = {"skill": sm.group(1), "mode": sm.group(2),
@@ -101,21 +105,56 @@ def parse_commands():
     return cmds
 
 
+def _balanced_trigger_terms(skills, metas, char_budget):
+    """Round-robin EN + ZH trigger sampling across ALL skills within char_budget.
+
+    Prevents alphabetical truncation where the last 11+ skills lost all their triggers.
+    Guarantees every skill contributes both English and Chinese anchor terms.
+    """
+    per_skill_en = []
+    per_skill_zh = []
+    for s in skills:
+        terms = trigger_terms(metas[s.name].get("description", ""))
+        en = [t for t in terms if not CJK_RE.search(t) and len(t) <= 32]
+        zh = [t for t in terms if CJK_RE.search(t) and len(t) <= 16]
+        per_skill_en.append(en)
+        per_skill_zh.append(zh)
+
+    picked, seen = [], set()
+    used = 0
+
+    def try_add(term):
+        nonlocal used
+        key = term.lower()
+        if key in seen:
+            return False
+        add_len = len(term) + (2 if picked else 0)
+        if used + add_len > char_budget:
+            return False
+        seen.add(key)
+        picked.append(term)
+        used += add_len
+        return True
+
+    # Interleave rounds: 1 EN per skill, then 1 ZH per skill, repeating up to 4 rounds
+    for r in range(4):
+        progressed = False
+        for en_list in per_skill_en:
+            if r < len(en_list) and try_add(en_list[r]):
+                progressed = True
+        for zh_list in per_skill_zh:
+            if r < len(zh_list) and try_add(zh_list[r]):
+                progressed = True
+        if not progressed:
+            break
+    return picked
+
+
 # --- emit: router SKILL.md -----------------------------------------------------
 
 def emit_router(skills, cmds):
     metas = {s.name: frontmatter(s / "SKILL.md") for s in skills}
-
-    # Aggregate trigger keywords across all skills for Codex skill matching.
-    all_terms, seen = [], set()
-    for s in skills:
-        for t in trigger_terms(metas[s.name].get("description", "")):
-            key = t.lower()
-            if key not in seen and len(t) < 40:
-                seen.add(key)
-                all_terms.append(t)
     aliases = sorted(cmds)
-    alias_phrase = ", ".join(f"/{a}, {a}" for a in aliases)
 
     routing_rows = "\n".join(
         f"| {intent_hint(metas[s.name].get('description', s.name))} "
@@ -127,28 +166,32 @@ def emit_router(skills, cmds):
         f"in `{cmds[a]['mode']}` mode |"
         for a in aliases)
 
-    desc = (
-        "Codex-native Teaching Skills suite for university professors — the full "
-        "teaching lifecycle: course design, lesson building, assessment, student "
-        "mentoring, submission auditing, reflection, plus slide-deck rendering, "
-        "executable labs, video scripting, course publishing, TA coordination, "
-        "accreditation mapping, bilingual courseware, and learner analysis "
-        "(学情分析). Use when the user asks to design a course, write "
-        "outcomes or a syllabus, build a lesson or slides, write an exam/quiz/rubric, "
-        "check student submissions against a standard, give feedback or a "
-        "recommendation letter, analyze student evaluations, run a teaching pipeline, "
-        "or any Claude-style ts-* alias such as " + alias_phrase + ". "
-        "Triggers on: " + ", ".join(all_terms[:60]) + ".")
+    lead = (
+        "University teaching lifecycle suite for Codex: backward course design, lessons, "
+        "assessments, rubrics, student mentoring, suspected-misconduct process routing, "
+        "submission auditing, reflection, slides, STEM labs, video scripts, publishing, "
+        "TA coordination, accreditation, bilingual courseware, and cohort analysis (学情分析). "
+        "Supports US/CN/EU-UK presets and /ts-* / ts-* aliases. Triggers on: "
+    )
+    budget = MAX_ROUTER_DESC_CHARS - len(lead) - 2  # trailing period + safety margin
+    terms = _balanced_trigger_terms(skills, metas, budget)
+    desc = lead + ", ".join(terms) + "."
+    assert len(desc) <= MAX_ROUTER_DESC_CHARS, (
+        f"Codex router description ({len(desc)} chars) exceeds {MAX_ROUTER_DESC_CHARS} cap"
+    )
 
     return f"""---
 name: {SUITE_NAME}
+version: "{CODEX_VERSION}"
 description: >
   {desc}
+author:
+  name: "Jiaxing Yu"
 metadata:
   version: "{CODEX_VERSION}"
   upstream_suite: "teaching-skills"
   codex_adapter: true
-allowed-tools: Read, Glob, Grep, WebSearch, Bash(python3 *), Bash(python *)
+allowed-tools: Read, Write, Edit, Glob, Grep, WebSearch, Bash(python3 *), Bash(python *)
 ---
 
 # Teaching Suite for Codex
@@ -161,42 +204,52 @@ This is the sibling Codex distribution of the Claude Code suite
 [`YujxZJCN/teaching-skills`](https://github.com/YujxZJCN/teaching-skills). Same
 workflow content, Codex-native packaging.
 
-## First Rule — load lazily
+## First Rule — load lazily, mount agents explicitly
 
 Do **not** load the whole suite by default. Select one workflow, read that
-workflow's `ts/<skill>/WORKFLOW.md`, then load only the agent, reference, or
-template files needed for the user's current stage. The vendored workflow entry
-files are named `WORKFLOW.md` (not `SKILL.md`) so Codex registers only this one
-router skill instead of every vendored workflow.
+workflow's `ts/<skill>/WORKFLOW.md`, then **explicitly read the required
+`ts/<skill>/agents/<role>.md` file before executing that phase/mode** and apply
+`ts/shared/output_self_check.md` before every checkpoint. The vendored workflow
+entry files are named `WORKFLOW.md` (not `SKILL.md`) so Codex registers only
+this one router skill instead of every vendored workflow.
 
 ## Non-negotiables (apply in every workflow)
 
-These are the suite's standing rules. Read `ts/shared/checkpoint_protocol.md`
-and `ts/shared/pedagogy_foundations.md` when a task touches them; never violate
+These are the suite's standing rules. Read `ts/shared/checkpoint_protocol.md`,
+`ts/shared/output_self_check.md`, `ts/shared/regional_presets.md`, and
+`ts/shared/pedagogy_foundations.md` when a task touches them; never violate
 them even when reading lazily:
 
 1. **The professor is the pilot.** Surface every consequential default at a
-   checkpoint; respect "just proceed"; never auto-finalize person-affecting output.
+   checkpoint; respect "just proceed" via Tier 2 compact confirmations where
+   permitted; never auto-finalize person-affecting output or gates.
 2. **No invented context.** Empty learner/institution facts are asked for or
    marked `[NEEDS PROFESSOR INPUT: …]`; uncertain domain claims get `[VERIFY: …]`.
 3. **Person-affecting outputs are evidence-bound** (feedback, letters,
-   interventions): only material the professor provided, no invented anecdotes,
-   verify-before-send reminder, and **student data never enters the Course
-   Passport** (`ts/shared/course_passport_schema.md`).
+   interventions, accommodations, integrity cases): only material the professor
+   provided, no invented anecdotes, verify-before-send reminder, and **student
+   data never enters the Course Passport** (`ts/shared/course_passport_schema.md`).
 4. **Integrity by design, not detection** (`ts/shared/ai_era_integrity.md`): no
-   AI-detection tools, ever.
+   AI-detection tools, ever; all suspected misconduct routes strictly to
+   `ts/student-mentor/WORKFLOW.md` (`integrity-case`).
 5. **Evidence honesty.** Student evaluations are biased small-N signal, not a score.
 
-## Course Passport & validators
+## Course Passport & deterministic tooling
 
 State lives in `course_passport.yaml` (`ts/shared/course_passport_schema.md`),
-not the conversation. The deterministic layer travels to Codex — run it when
+not the conversation. All tool-agnostic scripts travel to Codex — run them when
 Python 3 is available:
 
 ```bash
-python3 ts/scripts/check_passport.py course_passport.yaml          # structure + id mirrors
-python3 ts/scripts/check_alignment_gate.py course_passport.yaml    # Gate 1.5, A1–D3
-python3 ts/scripts/build_dashboard.py course_passport.yaml         # single-file HTML overview
+python3 ts/scripts/check_passport.py course_passport.yaml                 # schema + id mirrors + PII guard
+python3 ts/scripts/check_alignment_gate.py course_passport.yaml           # Gate 1.5 (A1–D3, US/CN/EU-UK presets)
+python3 ts/scripts/check_quality_gate.py course_passport.yaml             # Gate 3.5 (Q1/Q2/Q4/T1/T2/T4/W1)
+python3 ts/scripts/check_content_markers.py course_passport.yaml --strict # unresolved markers before release
+python3 ts/scripts/build_dashboard.py course_passport.yaml                # single-file HTML overview
+python3 ts/scripts/render_document.py syllabus.md --to pdf                # DOCX/PDF with CJK auto-detection
+python3 ts/scripts/export_lms.py --passport course_passport.yaml --to imscc -o course.imscc
+python3 ts/scripts/analyze_scores.py --mode grades grades.csv             # local PII-stripped statistics
+python3 ts/scripts/ingest_materials.py --mode syllabus old_syllabus.docx  # brownfield file ingestion/audit
 ```
 
 ## Workflow Router
@@ -226,18 +279,22 @@ frontmatter is a Claude hint only — Codex uses the current model.
 ## What is vendored
 
 `ts/` contains every skill's `WORKFLOW.md` + `agents/` + `references/` +
-`templates/`, the `shared/` contracts (passport schema, gate protocols, pedagogy
-foundations, AI-era integrity, checkpoint protocol), the tool-agnostic
-`scripts/` (validators + dashboard), the `commands/` alias recipes, and
-`MODE_REGISTRY.md`. The Claude Code plugin loader files are intentionally not
-vendored. See `manifest.json` for the source commit pin.
+`templates/`, the `shared/` contracts (passport schema v1.1, regional presets,
+gate protocols, pedagogy foundations, AI-era integrity, checkpoint protocol,
+output self-check), the tool-agnostic `scripts/` (validators, dashboard,
+renderer, LMS exporter, local score analyzer, materials ingestor), the
+`commands/` alias recipes, and `MODE_REGISTRY.md`. Dev-only repo linters and
+Claude Code plugin loader files are intentionally excluded. See `manifest.json`
+for the source commit pin.
 """
 
 
 def emit_manifest(skills, commit, date):
     return json.dumps({
         "name": SUITE_NAME,
+        "version": CODEX_VERSION,
         "adapter_version": CODEX_VERSION,
+        "author": {"name": "Jiaxing Yu"},
         "version_file": "VERSION",
         "generated_for": "codex",
         "generated_date": date,
@@ -246,12 +303,19 @@ def emit_manifest(skills, commit, date):
             "url": "https://github.com/YujxZJCN/teaching-skills.git",
             "commit": commit,
             "included_paths": [s.name for s in skills] + [
-                "shared", "scripts (validators + dashboard + render/LMS)", "commands",
-                "MODE_REGISTRY.md", "assets/icon.svg", "SECURITY.md"],
+                "shared",
+                "scripts (validators + dashboard + render/LMS + score analysis + ingestion)",
+                "commands",
+                "MODE_REGISTRY.md",
+                "assets/icon.svg",
+                "SECURITY.md",
+            ],
         }],
         "excluded_patterns": [
             ".git", ".github", ".claude-plugin", "skills/ symlinks",
-            "scripts/build_codex.py", "tests/", "examples/showcase/*.html",
+            "scripts/build_codex.py", "scripts/check_links.py",
+            "scripts/check_registry_consistency.py", "tests/", "evals/",
+            "examples/showcase/*.html",
         ],
         "rename_rule": "every vendored <skill>/SKILL.md -> ts/<skill>/WORKFLOW.md "
                        "so Codex registers only the root router skill",
@@ -264,7 +328,7 @@ def emit_plugin_json(date):
         "version": CODEX_VERSION,
         "description": "Codex-native Teaching Skills suite for university professors: "
                        "course design, lessons, assessment, mentoring, submission "
-                       "auditing, reflection, and 8 extension skills.",
+                       "auditing, reflection, and 8 extension skills (US/CN/EU-UK presets).",
         "author": {"name": "Jiaxing Yu"},
         "homepage": "https://github.com/YujxZJCN/teaching-skills-codex",
         "repository": "https://github.com/YujxZJCN/teaching-skills-codex",
@@ -277,12 +341,12 @@ def emit_plugin_json(date):
             "shortDescription": "Course design, lessons, assessment, mentoring, and reflection.",
             "composerIcon": "./assets/icon.svg",
             "longDescription": "Teaching Skills for Codex covers the full university "
-                               "teaching lifecycle: backward course design with "
-                               "constructive-alignment gates, lesson building, "
+                               "teaching lifecycle: backward course design with US/CN/EU-UK "
+                               "presets and constructive-alignment gates, lesson building, "
                                "blueprint-first assessment with AI-era integrity audits, "
                                "spec-driven submission auditing, student mentoring, "
-                               "learner analysis, evaluation analysis, and a one-file "
-                               "HTML course dashboard.",
+                               "local PII-stripped analytics, LMS CC 1.3 packaging, and "
+                               "a one-file HTML course dashboard.",
             "developerName": "Jiaxing Yu",
             "category": "Education",
             "capabilities": ["Interactive", "Read", "Write"],
@@ -310,6 +374,17 @@ def emit_openai_yaml():
         '  allow_implicit_invocation: true\n')
 
 
+def emit_codexignore():
+    return (
+        ".git/\n"
+        ".DS_Store\n"
+        "__pycache__/\n"
+        "*.pyc\n"
+        ".pytest_cache/\n"
+        "*.egg-info/\n"
+    )
+
+
 def emit_readme(skills, commit, date):
     n = len(skills)
     install = (
@@ -331,7 +406,7 @@ This repository vendors the suite as a **single Codex skill** that routes to
 
 ```text
 skills/{SUITE_NAME}/
-  SKILL.md            # router: intent -> workflow, plus ts-* alias emulation
+  SKILL.md            # router (<=1024-char description): intent -> workflow + ts-* aliases
   manifest.json       # adapter metadata + upstream commit pin
   VERSION
   agents/openai.yaml
@@ -359,10 +434,11 @@ Install the skill from this repo with the Codex skill installer:
 {install}
 ```
 
-To update, remove the installed copy and reinstall:
+To update an existing installation safely, move the old directory aside as a backup
+(or delete it via your file manager) before rerunning the installer:
 
 ```bash
-rm -rf "$HOME/.codex/skills/{SUITE_NAME}"
+mv "$HOME/.codex/skills/{SUITE_NAME}" "$HOME/.codex/skills/{SUITE_NAME}.bak-$(date +%Y%m%d)"
 {install}
 ```
 
@@ -371,27 +447,22 @@ substitute it.
 
 ## Use
 
-Ask in natural language ("design a course on machine learning for 90 students"),
-or use a Claude-style alias as a mode shortcut: `ts-course`, `ts-exam`,
-`ts-rubric`, `ts-feedback`, `ts-cohort`, `ts-dashboard`, and more. The router
+Ask in natural language ("design a course on machine learning for 90 students",
+"帮我设计一门中国高校 16 周的数据结构课程"), or use a Claude-style alias as a mode
+shortcut: `ts-course`, `ts-exam`, `ts-rubric`, `ts-feedback`, `ts-case`,
+`ts-grades`, `ts-cohort`, `ts-dashboard`, and more. The router
 (`skills/{SUITE_NAME}/SKILL.md`) dispatches to the right workflow and enforces
-the suite's non-negotiables (professor checkpoints, no invented context,
-evidence-bound person-affecting output, integrity-by-design, no student data in
-the passport).
+the suite's non-negotiables.
 
-**How this works in Codex.** Codex does not register Claude Code slash commands.
-The `ts-*` names are *emulated aliases*: the vendored `ts/commands/*.md` files are
-prompt recipes the router reads to pick a workflow and mode — they are not
-installed commands. Type `ts-exam ...` (with or without a leading slash) and the
-router treats it as a mode shortcut. If anything looks wrong after an upstream
-change, recover by reinstalling (the update step above) — the skill is a
-regenerated build product, so a clean reinstall always restores a consistent state.
-
-The deterministic validators travel too:
+The deterministic tooling travels too (runnable from any course directory after install):
 
 ```bash
-python3 skills/{SUITE_NAME}/ts/scripts/check_passport.py course_passport.yaml
-python3 skills/{SUITE_NAME}/ts/scripts/build_dashboard.py course_passport.yaml
+python3 "$HOME/.codex/skills/{SUITE_NAME}/ts/scripts/check_passport.py" course_passport.yaml
+python3 "$HOME/.codex/skills/{SUITE_NAME}/ts/scripts/check_alignment_gate.py" course_passport.yaml
+python3 "$HOME/.codex/skills/{SUITE_NAME}/ts/scripts/check_quality_gate.py" course_passport.yaml
+python3 "$HOME/.codex/skills/{SUITE_NAME}/ts/scripts/build_dashboard.py" course_passport.yaml
+python3 "$HOME/.codex/skills/{SUITE_NAME}/ts/scripts/analyze_scores.py" --mode grades grades.csv
+python3 "$HOME/.codex/skills/{SUITE_NAME}/ts/scripts/ingest_materials.py" --mode syllabus old_syllabus.docx
 ```
 
 ## Versioning
@@ -408,43 +479,69 @@ and its Codex sibling.
 """
 
 
-# --- path rewriting (keep vendored references valid in the ts/ layout) --------
+# --- comprehensive path rewriting (keep ALL vendored refs valid in ts/) -------
 
-OWN_DIR_SEGMENTS = {"templates", "references", "agents", "examples"}
-# "docs" is intentionally absent: docs/ is not vendored (repo-maintainer documentation),
-# so a `docs/…` reference is left bare rather than rewritten to a non-existent ts/docs/ path.
+OWN_DIR_SEGMENTS = {"templates", "references", "agents"}
 ROOT_SEGMENTS = {"shared", "scripts"}
-BACKTICK = re.compile(r"`([^`\n ]+)`")
 
 
 def rewrite_refs(text, owner_skill, skill_names):
-    """Rewrite repo-root-relative path references in a vendored markdown file to the
-    suite-root-relative `ts/...` form used by the router, so every reference in the
-    package resolves from one fixed base (the skill root). Only backtick-quoted,
-    slash-bearing path tokens whose first segment is a known suite directory are
-    touched — bare skill-name mentions and prose are left alone.
+    """Rewrite ALL repo-relative and plugin-root-relative path references in a vendored
+    markdown file to the suite-root-relative `ts/...` form — including inside backticked
+    commands with spaces, fenced code blocks, and bare prose path tokens.
     """
-    def repl(m):
-        t = m.group(1)
-        if "://" in t or t.startswith("ts/"):
-            return m.group(0)
-        first = t.split("/")[0]
-        has_slash = "/" in t
-        new = None
-        if has_slash and first in skill_names:
-            rest = t[len(first) + 1:]
+    vendored_scripts = set(VENDORED_SCRIPTS)
+    skill_alt = "|".join(re.escape(s) for s in sorted(skill_names, key=len, reverse=True))
+
+    # 1. Strip ${CLAUDE_PLUGIN_ROOT}/ or ../ before known suite prefixes so step 2 rewrites cleanly
+    text = re.sub(
+        r"(?:\$\{CLAUDE_PLUGIN_ROOT\}/|\.\./)(?=(?:shared|scripts|" + skill_alt + r")/)",
+        "",
+        text,
+    )
+
+    # 2. Rewrite any path token not preceded by URL scheme, alphanumeric/slash/dot, or `ts/`
+    path_pat = re.compile(
+        r"(?<![A-Za-z0-9_/:.-])"
+        r"((?:" + skill_alt + r"|shared|scripts|templates|references|agents)"
+        r"/[A-Za-z0-9_./<>-]*[A-Za-z0-9_>/-])"
+    )
+
+    def repl_path(m):
+        token = m.group(1)
+        start = m.start()
+        # Skip if already inside ts/... or part of a URL (:// earlier in same token)
+        prefix = text[max(0, start - 6):start]
+        if prefix.endswith("ts/") or "://" in prefix:
+            return token
+        first, rest = token.split("/", 1)
+        # Skip non-file prose like "agents/ references/" trailing bare dirs unless valid
+        if first in skill_names:
             if rest == "SKILL.md":
                 rest = "WORKFLOW.md"
-            new = f"ts/{first}/{rest}"
-        elif has_slash and first in ROOT_SEGMENTS:
-            new = f"ts/{t}"
-        elif has_slash and first in OWN_DIR_SEGMENTS and owner_skill:
-            new = f"ts/{owner_skill}/{t}"
-        elif t == "MODE_REGISTRY.md":
-            new = "ts/MODE_REGISTRY.md"
-        return f"`{new}`" if new else m.group(0)
+            return f"ts/{first}/{rest}"
+        if first == "shared":
+            return f"ts/shared/{rest}"
+        if first == "scripts":
+            fname = rest.split("/")[0]
+            # Only rewrite scripts that are actually vendored (leave dev-only generator mentions alone)
+            if fname in vendored_scripts or "<" in fname or "*" in fname:
+                return f"ts/scripts/{rest}"
+            return token
+        if first in OWN_DIR_SEGMENTS and owner_skill:
+            # Verify not a generic runtime path like templates/foo when it's a directory listing
+            return f"ts/{owner_skill}/{token}"
+        return token
 
-    return BACKTICK.sub(repl, text)
+    text = path_pat.sub(repl_path, text)
+
+    # 3. Rewrite standalone MODE_REGISTRY.md references
+    text = re.sub(r"(?<![A-Za-z0-9_/:.-])(?<!ts/)MODE_REGISTRY\.md\b", "ts/MODE_REGISTRY.md", text)
+
+    # 4. Rewrite bare `SKILL.md` or prose SKILL.md references to WORKFLOW.md inside vendored docs
+    text = re.sub(r"(?<![A-Za-z0-9_/-])SKILL\.md\b", "WORKFLOW.md", text)
+
+    return text
 
 
 def copy_skill(skill_dir, dest, skill_names):
@@ -467,7 +564,7 @@ def copy_skill(skill_dir, dest, skill_names):
 
 
 def copy_tree_rewritten(src_dir, dest_dir, skill_names, owner=None):
-    """Copy a directory, rewriting path refs in .md files (no SKILL.md rename here)."""
+    """Copy a directory, rewriting path refs in .md files."""
     for src in src_dir.rglob("*"):
         if src.is_dir() or ".git" in src.parts:
             continue
@@ -489,8 +586,6 @@ def build(out_dir, date=None):
 
     out = Path(out_dir)
     if out.exists():
-        # clear previous output but PRESERVE a .git dir if the output is a checked-out
-        # repo (so regenerating in place never destroys version history)
         for child in out.iterdir():
             if child.name == ".git":
                 continue
@@ -512,16 +607,14 @@ def build(out_dir, date=None):
     for s in skills:
         copy_skill(s, ts / s.name, skill_names)
 
-    # shared/, commands/, MODE_REGISTRY (path refs rewritten). docs/ARCHITECTURE.md is
-    # repo-maintainer documentation (and references dev-only build scripts), not runtime
-    # skill content — the Codex package has its own README, so it is intentionally not vendored.
+    # shared/, commands/, MODE_REGISTRY (path refs rewritten)
     copy_tree_rewritten(ROOT / "shared", ts / "shared", skill_names)
     copy_tree_rewritten(ROOT / "commands", ts / "commands", skill_names)
     (ts / "MODE_REGISTRY.md").write_text(
         rewrite_refs((ROOT / "MODE_REGISTRY.md").read_text(encoding="utf-8"), None, skill_names),
         encoding="utf-8")
 
-    # tool-agnostic scripts only
+    # tool-agnostic runtime scripts only
     (ts / "scripts").mkdir(exist_ok=True)
     for name in VENDORED_SCRIPTS:
         shutil.copy2(ROOT / "scripts" / name, ts / "scripts" / name)
@@ -529,6 +622,8 @@ def build(out_dir, date=None):
     # repo-level files
     (out / ".codex-plugin").mkdir(exist_ok=True)
     (out / ".codex-plugin" / "plugin.json").write_text(emit_plugin_json(date), encoding="utf-8")
+    (out / ".codexignore").write_text(emit_codexignore(), encoding="utf-8")
+    (out / ".gitignore").write_text("__pycache__/\n*.py[cod]\n.pytest_cache/\n.DS_Store\n", encoding="utf-8")
     (out / "README.md").write_text(emit_readme(skills, commit, date), encoding="utf-8")
     (out / "VERSION").write_text(CODEX_VERSION + "\n", encoding="utf-8")
     (out / "assets").mkdir(exist_ok=True)

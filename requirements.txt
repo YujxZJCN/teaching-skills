@@ -1,0 +1,11 @@
+# Core runtime dependencies for deterministic Teaching Skills scripts
+# (validators, gates, dashboard, and LMS export)
+pyyaml>=6.0
+jsonschema>=4.18
+
+# Optional dependencies — scripts degrade honestly if absent; uncomment as needed:
+# python-docx>=1.1     # .docx ingestion & rendering (ingest_materials.py, render_document.py)
+# python-pptx>=0.6.23  # .pptx deck audit & slide rendering (ingest_materials.py, deck-studio)
+# pypdf>=4.0           # .pdf syllabus & submission extraction (ingest_materials.py)
+# openpyxl>=3.1        # .xlsx score/evaluation/cohort tables (analyze_scores.py, ingest_materials.py)
+# sympy>=1.12          # symbolic STEM answer-key verification (assessment-architect)

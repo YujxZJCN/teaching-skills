@@ -249,7 +249,7 @@ policies:
 workload_audit:
   estimated_hours_per_week: 6.3
   credit_hour_target: 5.0             # 2 out-of-class hours per contact hour × 2.5 contact hours
-  status: within_range
+  status: overloaded                  # +26% vs ±25% band — professor-accepted for upper-level reading seminar (see D2)
   constants_used: >-
     Reading ~70 pp/wk of mixed primary + secondary sources × ~400 words/p ÷ 130 wpm
     (read-to-discuss, annotating) ≈ 3.6 h; reading responses 6 × ~2.5 h ÷ 15 wk ≈ 1.0 h;
@@ -303,7 +303,33 @@ gates:
   quality_gate:
     status: pass
     last_run: "2026-06-15"
-    findings: []
+    findings:
+      - check_id: T2
+        severity: WARN
+        detail: "A1 (15%) has no rubric/brief artifact_ref"
+        affected_ids: [A1]
+        dismissed: "showcase scope — A4 research essay brief is built in full as the sample instrument; A1/A2/A3/A5 are intentionally omitted from the compact demo bundle"
+      - check_id: T2
+        severity: WARN
+        detail: "A2 (15%) has no rubric/brief artifact_ref"
+        affected_ids: [A2]
+        dismissed: "showcase scope — intentionally omitted from compact demo bundle"
+      - check_id: T2
+        severity: WARN
+        detail: "A3 (20%) has no rubric/brief artifact_ref"
+        affected_ids: [A3]
+        dismissed: "showcase scope — intentionally omitted from compact demo bundle"
+      - check_id: T2
+        severity: WARN
+        detail: "A5 (15%) has no rubric/brief artifact_ref"
+        affected_ids: [A5]
+        dismissed: "showcase scope — intentionally omitted from compact demo bundle"
+      - check_id: T4
+        severity: WARN
+        detail: "3 unresolved [NEEDS PROFESSOR INPUT]/[VERIFY] marker(s) across draft artifacts"
+        affected_ids: []
+        snapshot: { marker_count: 3 }
+        dismissed: "intentional draft-stage showcase — demonstrates institutional policy and platform [NEEDS PROFESSOR INPUT] markers before student release"
 
 artifacts:
   # COURSE-LEVEL artifacts only. The person-affecting files (recommendation_letter_draft.md,

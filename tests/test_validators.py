@@ -8,7 +8,6 @@ a named failure, not a silent pass.
 """
 
 import copy
-import json
 import sys
 from pathlib import Path
 
@@ -251,3 +250,213 @@ def test_dismissed_findings_are_suppressed(passport):
 def test_verdict_states():
     result = check_alignment_gate.run(str(GOLDEN))
     assert result["verdict"] in ("PASS", "PASS-WITH-WARNINGS")
+
+
+# --- v1.3.0 additions: regional presets, alternative grading, PII, snapshots ---
+
+SEMINAR = ROOT / "examples" / "showcase-seminar" / "course_passport.yaml"
+
+
+def test_seminar_showcase_valid_and_passes_gate():
+    assert check_passport.main([str(SEMINAR)]) == 0
+    assert check_alignment_gate.main([str(SEMINAR)]) == 0
+
+
+def test_empty_course_blocks_alignment_gate(passport):
+    p = copy.deepcopy(passport)
+    p["learning_outcomes"] = []
+    p["assessment_plan"] = []
+    p["schedule"] = []
+    ids, findings, _ = gate_checks(p)
+    assert "A1" in ids and "A2" in ids and "A3" in ids
+    assert any(f["severity"] == "BLOCK" for f in findings)
+
+
+def test_p11_int_student_id_and_cn_pii_and_artifact_blocked_date_exempt(passport):
+    p1 = copy.deepcopy(passport)
+    p1["learner_profile"]["cohort_evidence"] = [{"date": "20260417", "student_id": 20230101}]
+    assert "P11" in passport_checks(p1)[0]
+
+    p2 = copy.deepcopy(passport)
+    p2["iteration_evidence"] = [{"date": "2026-05-01", "source": "evals", "summary": "姓名: 张三 学号 20230012"}]
+    assert "P11" in passport_checks(p2)[0]
+
+    p3 = copy.deepcopy(passport)
+    p3["artifacts"].append({
+        "path": "audit/student_01_report.md",
+        "type": "other",
+        "produced_by": "submission-auditor",
+        "confirmed_by_professor": True,
+    })
+    assert "P11" in passport_checks(p3)[0]
+
+    p4 = copy.deepcopy(passport)
+    p4["learner_profile"]["cohort_evidence"] = [{"date": "20260417", "n_respondents": 52}]
+    assert "P11" not in passport_checks(p4)[0]
+
+
+def test_regional_preset_c2_caps(passport):
+    def fires(preset, weight):
+        p = copy.deepcopy(passport)
+        p["course"]["region_preset"] = preset
+        p["assessment_plan"][-1]["weight"] = weight
+        p["assessment_plan"][0]["weight"] = max(0, 100 - weight - sum(a["weight"] for a in p["assessment_plan"][1:-1]))
+        raw, _ = check_alignment_gate.gate_findings(p)
+        return any(f["check_id"] == "C2" for f in raw)
+
+    assert fires("US", 45)
+    assert not fires("CN", 60)
+    assert fires("CN", 75)
+    assert not fires("EU-UK", 75)
+    assert fires("EU-UK", 85)
+
+
+def test_alternative_grading_specs_and_non_cognitive_domain(passport):
+    p = copy.deepcopy(passport)
+    p["policies"]["grading_model"] = "specs"
+    for a in p["assessment_plan"]:
+        a["weight"] = None
+    p["learning_outcomes"][0]["domain"] = "affective"
+    p["learning_outcomes"][0]["domain_level"] = "valuing"
+    p["learning_outcomes"][0].pop("bloom_level", None)
+    p["gates"]["alignment_gate"]["findings"] = []
+    ids, findings = passport_checks(p)
+    assert "SCHEMA" not in ids and "P9" not in ids, f"unexpected: {findings}"
+    g_ids, _, _ = gate_checks(p)
+    assert "C1" not in g_ids and "B2" not in g_ids
+
+
+def test_b1_bilingual_leadin_and_cn_nested_verb(passport):
+    p = copy.deepcopy(passport)
+    p["learning_outcomes"][0]["statement"] = "Students will understand backpropagation"
+    p["learning_outcomes"][1]["statement"] = "了解深度学习的基本概念"
+    p["learning_outcomes"][2]["statement"] = "掌握反向传播原理，能够通过编写代码实现训练循环"
+    raw, _ = check_alignment_gate.gate_findings(p)
+    b1_ids = {aid for f in raw if f["check_id"] == "B1" for aid in f["affected_ids"]}
+    assert "LO1" in b1_ids and "LO2" in b1_ids and "LO3" not in b1_ids
+
+
+def test_per_item_weight_c3_and_milestones_d3(passport):
+    p = copy.deepcopy(passport)
+    # Give A1 (20% total) count=10, per_item_weight=2 so it counts as low-stakes for C3
+    p["assessment_plan"][0]["weight"] = 20
+    p["assessment_plan"][0]["count"] = 10
+    p["assessment_plan"][0]["per_item_weight"] = 2
+    # Give A4 milestones so W08 carries only 5% (below MAJOR_WEIGHT), not full 30%
+    for a in p["assessment_plan"]:
+        if a["id"] == "A4":
+            a["milestones"] = [{"week": "W08", "weight": 5}, {"week": "W15", "weight": 25}]
+    for w in p["schedule"]:
+        if w["id"] == "W08":
+            w["assessments_due"] = ["A3", "A4"]  # A3 is 20%, A4 milestone is 5% -> no D3 collision!
+    raw, _ = check_alignment_gate.gate_findings(p)
+    d3_w08 = [f for f in raw if f["check_id"] == "D3" and "W08" in f["affected_ids"]]
+    assert not d3_w08
+
+
+def test_resolved_suppression_and_d2_snapshot_drift(passport):
+    p = copy.deepcopy(passport)
+    p["workload_audit"]["estimated_hours_per_week"] = 11.2
+    p["workload_audit"]["credit_hour_target"] = 9.0
+    p["gates"]["alignment_gate"]["findings"] = [{
+        "check_id": "D2", "severity": "WARN", "detail": "ok", "affected_ids": [],
+        "resolved": True, "snapshot": {"ratio": 1.22},
+    }]
+    ids_small_drift, _, _ = gate_checks(p)
+    assert "D2" not in ids_small_drift
+    p["workload_audit"]["estimated_hours_per_week"] = 14.5  # ratio 1.61 -> drift > 0.15 -> re-raise!
+    ids_big_drift, _, _ = gate_checks(p)
+    assert "D2" in ids_big_drift
+
+
+def test_a5_and_c3_not_evaluable_when_unscheduled(passport):
+    p = copy.deepcopy(passport)
+    for w in p["schedule"]:
+        w["assessments_due"] = []
+    _, _, nev = gate_checks(p)
+    nev_ids = {f["check_id"] for f in nev}
+    assert "C3" in nev_ids
+    assert "A5" in nev_ids
+
+
+def test_schema_accepts_iteration_evidence_and_dict_changes(passport):
+    p = copy.deepcopy(passport)
+    p["iteration_evidence"] = [{
+        "date": "2026-05-15",
+        "source_skill": "teaching-reflector",
+        "summary": "62% of students asked for more worked examples on regularization",
+        "evidence_ref": "eval_report.md",
+    }]
+    p["iteration_history"].append({
+        "term": "2026-Fall",
+        "changes": [{"change": "Add worked example to W06", "source_skill": "teaching-reflector", "evidence_ref": "eval_report.md"}],
+    })
+    ids, findings = passport_checks(p)
+    assert "SCHEMA" not in ids, f"schema errors: {findings}"
+
+
+def test_c3_series_10x2pct_does_not_false_positive_and_c3_snapshot_reraises(passport):
+    p = copy.deepcopy(passport)
+    # 10 weekly homeworks totaling 20% (2% each) + 80% final at W16 -> W2 is low-stakes, W16 is high-stakes!
+    p["assessment_plan"] = [
+        {"id": "A1", "type": "homework", "title": "10 Weekly HWs", "weight": 20, "count": 10, "per_item_weight": 2,
+         "outcomes_assessed": ["LO1", "LO2"], "ai_resilience": "reviewed"},
+        {"id": "A2", "type": "exam", "title": "Final Exam", "weight": 80,
+         "outcomes_assessed": ["LO1", "LO2", "LO3", "LO4", "LO5", "LO6"], "ai_resilience": "reviewed"},
+    ]
+    for o in p["learning_outcomes"]:
+        o["assessed_by"] = ["A1", "A2"] if o["id"] in ("LO1", "LO2") else ["A2"]
+    for w in p["schedule"]:
+        w["assessments_due"] = ["A1"] if w["id"] in ("W2", "W3") else (["A2"] if w["id"] == "W16" else [])
+    raw, _ = check_alignment_gate.gate_findings(p)
+    assert not any(f["check_id"] == "C3" for f in raw), f"unexpected C3 on low-stakes series: {raw}"
+
+    # C3 snapshot drift: dismissed at W10, then high-stakes moved earlier to W4 -> must re-raise!
+    p2 = copy.deepcopy(p)
+    p2["assessment_plan"][0]["count"] = 1
+    p2["assessment_plan"][0]["per_item_weight"] = 20  # now 20% single high-stakes at W4!
+    for w in p2["schedule"]:
+        w["assessments_due"] = ["A1"] if w["id"] == "W4" else (["A2"] if w["id"] == "W16" else [])
+    p2["gates"]["alignment_gate"]["findings"] = [{
+        "check_id": "C3", "severity": "WARN", "detail": "first high-stakes W10", "affected_ids": [],
+        "dismissed": "ok for W10", "snapshot": {"first_high_week": 10, "first_low_week": None},
+    }]
+    ids2, _, _ = gate_checks(p2)
+    assert "C3" in ids2
+
+
+def test_block_finding_cannot_be_casually_dismissed_only_resolved(passport):
+    p = copy.deepcopy(passport)
+    p["learning_outcomes"][0]["assessed_by"] = []
+    p["gates"]["alignment_gate"]["findings"] = [{
+        "check_id": "A1", "severity": "BLOCK", "detail": "unassessed", "affected_ids": ["LO1"],
+        "dismissed": "trying to bypass BLOCK",
+    }]
+    ids_dis, _, _ = gate_checks(p)
+    assert "A1" in ids_dis
+    p["gates"]["alignment_gate"]["findings"][0]["resolved"] = "3-round professor decision"
+    ids_res, _, _ = gate_checks(p)
+    assert "A1" not in ids_res
+
+
+def test_p11_allows_dated_aggregate_artifact_and_catches_multi_number_and_student_feedback(passport):
+    p_ok = copy.deepcopy(passport)
+    p_ok["artifacts"].append({
+        "path": "cohort/cohort_profile_20260901.md", "type": "other",
+        "produced_by": "cohort-analyst", "confirmed_by_professor": True,
+    })
+    assert "P11" not in passport_checks(p_ok)[0]
+
+    p_multi = copy.deepcopy(passport)
+    p_multi["iteration_evidence"] = [{
+        "date": "2026-05-01", "source_skill": "teaching-reflector",
+        "summary": "date: 20260501 case ref 98765432",
+    }]
+    assert "P11" in passport_checks(p_multi)[0]
+
+    p_fb = copy.deepcopy(passport)
+    p_fb["artifacts"].append({
+        "path": "student_feedback/alice.md", "type": "other",
+        "produced_by": "student-mentor", "confirmed_by_professor": True,
+    })
+    assert "P11" in passport_checks(p_fb)[0]

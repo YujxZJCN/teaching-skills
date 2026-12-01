@@ -64,3 +64,26 @@ def test_dashboard_surfaces_live_issues(tmp_path):
     mutated.write_text(yaml.safe_dump(p, allow_unicode=True), encoding="utf-8")
     doc = build_dashboard.build(mutated).read_text(encoding="utf-8")
     assert "Live re-check found open issues" in doc and "A1" in doc
+
+
+def test_dashboard_handles_dict_changes_iteration_evidence_and_specs_null_weights(tmp_path):
+    p = yaml.safe_load(GOLDEN.read_text(encoding="utf-8"))
+    p["course"]["region_preset"] = "CN"
+    p["policies"]["grading_model"] = "specs"
+    for a in p["assessment_plan"]:
+        a["weight"] = None
+    p["iteration_evidence"] = [{
+        "date": "2026-05-20",
+        "source_skill": "teaching-reflector",
+        "summary": "Midcourse feedback highlighted lab setup friction",
+    }]
+    p["iteration_history"].append({
+        "term": "2026-Fall",
+        "changes": [{"target": "W02", "action": "Add Docker devcontainer", "rationale": "Lab setup"}],
+    })
+    mutated = tmp_path / "course_passport.yaml"
+    mutated.write_text(yaml.safe_dump(p, allow_unicode=True), encoding="utf-8")
+    doc = build_dashboard.build(mutated).read_text(encoding="utf-8")
+    assert "Add Docker devcontainer" in doc
+    assert "Midcourse feedback highlighted lab setup friction" in doc
+    assert "CN" in doc and "specs" in doc

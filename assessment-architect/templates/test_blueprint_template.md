@@ -28,8 +28,9 @@ measure — Pedagogy Foundations §3 — or "none"}}
 
 ## Time budget
 
-Heuristics (adjustable — challenge the constants, not just the total): MC ~1–1.5 min ·
-short answer ~3–5 min · problem ~8–15 min · essay ~20–30 min.
+Heuristics from `shared/workload_constants.md` § Exam timing heuristics (adjustable —
+challenge the constants, not just the total): MC ~1–1.5 min · short answer ~3–5 min ·
+problem ~8–15 min · essay ~20–30 min.
 
 | Item type | Count | Est. minutes each | Subtotal |
 |-----------|-------|-------------------|----------|

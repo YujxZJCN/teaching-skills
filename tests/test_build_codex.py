@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -149,6 +150,46 @@ def test_no_vendored_file_references_bare_shared_or_skill_md(pkg):
     for md in ts.rglob("*.md"):
         text = md.read_text(encoding="utf-8")
         assert "`shared/" not in text, f"{md} has a bare `shared/ reference"
+        assert "${CLAUDE_PLUGIN_ROOT}" not in text, f"{md} has unrewritten ${{CLAUDE_PLUGIN_ROOT}}"
         # a vendored recipe/workflow must not point at a now-nonexistent SKILL.md
         for ref in re.findall(r"`(ts/[\w./-]+/SKILL\.md)`", text):
             pytest.fail(f"{md} references {ref} (should be WORKFLOW.md)")
+
+
+def test_router_description_within_1024_and_balanced_triggers(pkg):
+    router = (pkg["dir"] / "skills" / build_codex.SUITE_NAME / "SKILL.md").read_text(encoding="utf-8")
+    fm_match = re.match(r"^---\n(.*?)\n---\n", router, re.S)
+    assert fm_match, "router frontmatter missing"
+    fm = yaml.safe_load(fm_match.group(1))
+    assert fm["name"] == build_codex.SUITE_NAME
+    assert fm["version"] == build_codex.CODEX_VERSION
+    assert isinstance(fm.get("author"), dict) and fm["author"].get("name")
+    assert fm["metadata"]["version"] == build_codex.CODEX_VERSION
+    assert fm["metadata"]["upstream_suite"] == "teaching-skills"
+    assert fm["metadata"]["codex_adapter"] is True
+    m = re.search(r"description:\s*>\n\s*(.+)", router)
+    assert m, "router description block missing"
+    desc = m.group(1).strip()
+    assert len(desc) <= 1024, f"router description {len(desc)} exceeds 1024-char limit"
+    assert len(fm["description"].strip()) <= 1024
+    assert "Write" in router and "Edit" in router
+    # Late-alphabet skills must be represented in triggers
+    assert any(k in desc for k in ("teach a course", "开课", "备课", "lesson plan"))
+
+
+def test_codex_scripts_and_packaging_hygiene(pkg):
+    scripts = pkg["dir"] / "skills" / build_codex.SUITE_NAME / "ts" / "scripts"
+    assert not (scripts / "check_registry_consistency.py").exists()
+    assert (scripts / "analyze_scores.py").exists()
+    assert (scripts / "ingest_materials.py").exists()
+    assert (pkg["dir"] / ".codexignore").exists()
+    readme = (pkg["dir"] / "README.md").read_text(encoding="utf-8")
+    assert "rm -rf" not in readme
+    # README deterministic tooling examples must use installed Codex path, not repo-relative skills/...
+    assert f'python3 "$HOME/.codex/skills/{build_codex.SUITE_NAME}/ts/scripts/check_passport.py"' in readme
+    assert f"python3 skills/{build_codex.SUITE_NAME}/ts/scripts/" not in readme
+    # Zero unrewritten SKILL.md prose mentions inside vendored ts/
+    ts = pkg["dir"] / "skills" / build_codex.SUITE_NAME / "ts"
+    for md in ts.rglob("*.md"):
+        assert not re.search(r"(?<![A-Za-z0-9_/-])SKILL\.md\b", md.read_text(encoding="utf-8")), \
+            f"unrewritten SKILL.md mention in {md}"

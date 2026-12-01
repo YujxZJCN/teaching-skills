@@ -59,7 +59,7 @@ guide).}}
 
 {{Aggregate evidence line for the Stage-6 loop, handed to iteration_coach — NOT written
 here directly. Distribution shape + any pile-up/fairness finding. NO per-student rows, NO
-names, NO pseudonyms (PII lint; cohort_analyst privacy mirror).}}
+names, NO pseudonyms (PII lint; cohort-analyst privacy mirror).}}
 
 > Example: "A4 final grades: bimodal (clusters ~62/~88); 9-student pile-up at 78–79 just
 > below the B/A line — review prerequisite gap and that boundary next term."
